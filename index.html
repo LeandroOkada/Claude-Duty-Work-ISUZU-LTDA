@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TPMS">
+<meta name="theme-color" content="#1f4e79">
+<link rel="apple-touch-icon" href="icone-tpms-v1.png">
+<link rel="icon" href="icone-tpms-v1.png">
+<title>Cálculo TPMS</title>
+<style>
+  :root {
+    --azul: #1f4e79; --azul-claro: #e8f0f8; --fundo: #f4f6f8; --texto: #1d2329;
+    --cinza: #6b7680; --borda: #d5dbe1; --verde: #1e7d3a; --vermelho: #b3261e; --laranja: #b5650d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--fundo); color: var(--texto); font-size: 16px;
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--azul); color: #fff;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  #status {
+    border: 0; border-radius: 14px; padding: 5px 10px; font-size: 13px; cursor: pointer;
+    background: rgba(255,255,255,.18); color: #fff;
+  }
+  #status.ok { background: #2e8b57; }
+  #status.pend { background: var(--laranja); }
+  #status.erro { background: var(--vermelho); }
+  main { padding: 12px; max-width: 720px; margin: 0 auto; }
+  .tela { display: none; }
+  .tela.ativa { display: block; }
+  nav.abas {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: #fff;
+    border-top: 1px solid var(--borda); display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.abas button {
+    flex: 1; border: 0; background: none; padding: 12px 4px; font-size: 15px; color: var(--cinza);
+  }
+  nav.abas button.ativa { color: var(--azul); font-weight: 700; box-shadow: inset 0 3px 0 var(--azul); }
+  .cartao {
+    background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  }
+  .cartao h2 { font-size: 16px; margin: 0 0 10px; color: var(--azul); }
+  label { display: block; font-size: 13px; color: var(--cinza); margin: 8px 0 3px; }
+  input[type=text], input[type=number], input[type=password], input[type=url], select {
+    width: 100%; font-size: 16px; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px;
+    background: #fff; color: var(--texto);
+  }
+  select:disabled, input:disabled { background: #eef1f4; color: var(--cinza); }
+  .linha { display: flex; gap: 8px; }
+  .linha > * { flex: 1; }
+  button.btn {
+    border: 0; border-radius: 8px; padding: 10px 14px; font-size: 15px; background: var(--azul); color: #fff;
+    margin-top: 10px; cursor: pointer;
+  }
+  button.btn.sec { background: var(--azul-claro); color: var(--azul); }
+  button.btn.perigo { background: #fbe9e7; color: var(--vermelho); }
+  button.btn.largo { width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chips button {
+    border: 1px solid var(--borda); background: #fff; border-radius: 16px; padding: 7px 12px; font-size: 14px;
+    color: var(--texto);
+  }
+  .chips button.ativa { background: var(--azul); border-color: var(--azul); color: #fff; }
+  .item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 0; border-bottom: 1px solid #eef1f4;
+  }
+  .item:last-child { border-bottom: 0; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .titulo { font-weight: 600; }
+  .item .sub { font-size: 13px; color: var(--cinza); }
+  .item .acoes { display: flex; gap: 6px; }
+  .item .acoes button {
+    border: 1px solid var(--borda); background: #fff; border-radius: 6px; padding: 6px 9px; font-size: 13px;
+  }
+  .item .acoes button.excluir { color: var(--vermelho); }
+  .vazio { color: var(--cinza); font-size: 14px; padding: 6px 0; }
+  .msg { font-size: 14px; margin-top: 8px; min-height: 1em; }
+  .msg.erro { color: var(--vermelho); }
+  .msg.ok { color: var(--verde); }
+  .bolinha {
+    display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #999;
+    vertical-align: -1px; margin-right: 3px;
+  }
+  .marcacao { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 16px; }
+  .marcacao input { width: 22px; height: 22px; }
+  .grupo { border: 1px solid var(--borda); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .grupo .cab { display: flex; justify-content: space-between; font-weight: 700; }
+  .grupo .cab .tot { color: var(--azul); }
+  .grupo .det { font-size: 14px; margin-top: 6px; }
+  .grupo .caixa { background: var(--azul-claro); border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-size: 15px; }
+  .total-geral { font-size: 17px; font-weight: 700; text-align: right; margin-top: 6px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: #eef1f4; color: var(--cinza); }
+  .tag.com { background: #fff1e0; color: var(--laranja); }
+  .aviso { background: #fff8e1; border: 1px solid #f0d58a; border-radius: 8px; padding: 8px 10px; font-size: 14px; margin-bottom: 10px; }
+  small.nota { display: block; color: var(--cinza); font-size: 12px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cálculo TPMS</h1>
+  <button id="status" type="button" title="Tocar para enviar agora">…</button>
+</header>
+
+<main>
+  <!-- ===================== CALCULAR ===================== -->
+  <section id="tela-calcular" class="tela ativa">
+    <div class="cartao">
+      <h2>Adicionar ao cálculo</h2>
+      <label for="calc-busca">Buscar combinação (sensor, roda ou arame)</label>
+      <input id="calc-busca" type="text" inputmode="numeric" placeholder="Ex.: 1234" autocomplete="off">
+      <label for="calc-combo">Combinação</label>
+      <select id="calc-combo"></select>
+      <label for="calc-qtd">Quantidade</label>
+      <input id="calc-qtd" type="number" inputmode="numeric" min="1" step="1" placeholder="0">
+      <button class="btn largo" id="calc-adicionar" type="button">Adicionar</button>
+      <div class="msg" id="calc-msg"></div>
+    </div>
+
+    <div class="cartao">
+      <h2>Lançamentos</h2>
+      <div id="calc-linhas"></div>
+    </div>
+
+    <div class="cartao">
+      <h2>Resultado por marca</h2>
+      <div id="calc-resultado"></div>
+      <button class="btn perigo largo" id="calc-novo" type="button">Novo cálculo</button>
+    </div>
+  </section>
+
+  <!-- ===================== CADASTROS ===================== -->
+  <section id="tela-cadastros" class="tela">
+    <div class="chips" id="cad-chips">
+      <button type="button" data-cad="combinacoes" class="ativa">Combinações</button>
+      <button type="button" data-cad="sensores">Sensores</button>
+      <button type="button" data-cad="rodas">Rodas</button>
+      <button type="button" data-cad="arames">Arames</button>
+      <button type="button" data-cad="caixas">Caixas</button>
+    </div>
+
+    <!-- Combinações -->
+    <div class="cad" id="cad-combinacoes">
+      <div class="cartao">
+        <h2 id="comb-titulo">Nova combinação</h2>
+        <label for="comb-sensor">Modelo do Sensor</label>
+        <select id="comb-sensor"></select>
+        <label for="comb-roda">Modelo de Roda</label>
+        <select id="comb-roda"></select>
+        <label for="comb-arame">Modelo do Arame</label>
+        <select id="comb-arame"></select>
+        <div class="linha">
+          <button class="btn" id="comb-salvar" type="button">Salvar</button>
+          <button class="btn sec" id="comb-cancelar" type="button" hidden>Cancelar</button>
+        </div>
+        <div class="msg" id="comb-msg"></div>
+      </div>
+      <div class="cartao"><h2>Combinações gravadas</h2><div id="comb-lista"></div></div>
+    </div>
+
+    <!-- Sensores -->
+    <div class="cad" id="cad-sensores" hidden>
+      <div class="cartao">
+        <h2 id="sens-titulo">Novo sensor</h2>
+        <label for="sens-modelo">Modelo do Sensor</label>
+        <input id="sens-modelo" type="text" inputmode="numeric" autocomplete="off">
+        <label for="sens-cor">Cor</label>
+        <select id="sens-cor"></select>
+        <small class="nota" id="sens-nota-cor">A cor não pode ser alterada depois de salva.</small>
+        <div class="linha">
+          <button class="btn" id="sens-salvar" type="button">Salvar</button>
+          <button class="btn sec" id="sens-cancelar" type="button" hidden>Cancelar</button>
+        </div>
+        <div class="msg" id="sens-msg"></div>
+      </div>
+      <div class="cartao"><h2>Sensores gravados</h2><div id="sens-lista"></div></div>
+    </div>
+
+    <!-- Rodas -->
+    <div class="cad" id="cad-rodas" hidden>
+      <div class="cartao">
+        <h2 id="roda-titulo">Nova roda</h2>
+        <label for="roda-modelo">Modelo de Roda</label>
+        <input id="roda-modelo" type="text" inputmode="numeric" autocomplete="off">
+        <label for="roda-marca">Marca</label>
+        <select id="roda-marca"></select>
+        <label class="marcacao" for="roda-adaptador">
+          <input id="roda-adaptador" type="checkbox">
+          <span id="roda-adaptador-texto">Sem adaptador</span>
+        </label>
+        <div class="linha">
+          <button class="btn" id="roda-salvar" type="button">Salvar</button>
+          <button class="btn sec" id="roda-cancelar" type="button" hidden>Cancelar</button>
+        </div>
+        <div class="msg" id="roda-msg"></div>
+      </div>
+      <div class="cartao"><h2>Rodas gravadas</h2><div id="roda-lista"></div></div>
+    </div>
+
+    <!-- Arames -->
+    <div class="cad" id="cad-arames" hidden>
+      <div class="cartao">
+        <h2 id="aram-titulo">Novo arame</h2>
+        <label for="aram-modelo">Modelo do Arame</label>
+        <input id="aram-modelo" type="text" inputmode="numeric" autocomplete="off">
+        <label for="aram-lacre1">Cor do lacre 1</label>
+        <select id="aram-lacre1"></select>
+        <label for="aram-lacre2">Cor do lacre 2 (opcional)</label>
+        <select id="aram-lacre2"></select>
+        <div class="linha">
+          <button class="btn" id="aram-salvar" type="button">Salvar</button>
+          <button class="btn sec" id="aram-cancelar" type="button" hidden>Cancelar</button>
+        </div>
+        <div class="msg" id="aram-msg"></div>
+      </div>
+      <div class="cartao"><h2>Arames gravados</h2><div id="aram-lista"></div></div>
+    </div>
+
+    <!-- Caixas -->
+    <div class="cad" id="cad-caixas" hidden>
+      <div class="cartao">
+        <h2>Caixas</h2>
+        <label for="cx-caixa">Quantidade da caixa (sensores dentro de uma caixa)</label>
+        <input id="cx-caixa" type="number" inputmode="numeric" min="1" step="1">
+        <label for="cx-bandejas">Quantidade de bandejas (dentro de uma caixa)</label>
+        <input id="cx-bandejas" type="number" inputmode="numeric" min="1" step="1">
+        <label for="cx-unitaria">Quantidade unitária (sensores dentro de uma bandeja)</label>
+        <input id="cx-unitaria" type="number" inputmode="numeric" min="1" step="1">
+        <label for="cx-lim-sem">Limite por caixa, sem adaptador</label>
+        <input id="cx-lim-sem" type="number" inputmode="numeric" min="1" step="1">
+        <label for="cx-lim-com">Limite por caixa, com adaptador</label>
+        <input id="cx-lim-com" type="number" inputmode="numeric" min="1" step="1">
+        <button class="btn largo" id="cx-salvar" type="button">Salvar</button>
+        <div class="msg" id="cx-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== AJUSTES ===================== -->
+  <section id="tela-ajustes" class="tela">
+    <div class="cartao">
+      <h2>Planilha Google</h2>
+      <label for="cfg-url">URL do App da Web (Apps Script)</label>
+      <input id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+      <label for="cfg-senha">Senha</label>
+      <input id="cfg-senha" type="password" autocomplete="off">
+      <button class="btn largo" id="cfg-salvar" type="button">Salvar e testar</button>
+      <div class="msg" id="cfg-msg"></div>
+    </div>
+    <div class="cartao">
+      <h2>Backup</h2>
+      <button class="btn sec largo" id="bk-exportar" type="button">Exportar (.json)</button>
+      <button class="btn sec largo" id="bk-importar" type="button">Importar (.json)</button>
+      <input id="bk-arquivo" type="file" accept=".json,application/json" hidden>
+      <div class="msg" id="bk-msg"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="abas">
+  <button type="button" data-tela="calcular" class="ativa">Calcular</button>
+  <button type="button" data-tela="cadastros">Cadastros</button>
+  <button type="button" data-tela="ajustes">Ajustes</button>
+</nav>
+
+<script>
+"use strict";
+
+/* =========================================================
+   REGRAS QUE PODEM MUDAR NO FUTURO (alterar só aqui)
+   ========================================================= */
+// Modelos: hoje 4 números. Para 5 números: /^\d{5}$/. Para letras e números: /^[A-Za-z0-9]{4}$/
+const REGRA_MODELO = { regex: /^\d{4}$/, texto: "4 números" };
+const CORES_BASICAS = ["Branco", "Amarelo", "Verde", "Azul", "Vermelho", "Laranja", "Rosa", "Roxo", "Marrom", "Cinza"];
+const CORES_SENSOR = CORES_BASICAS.slice();                 // sem Preto (o sensor já é preto)
+const CORES_LACRE = CORES_BASICAS.concat(["Preto"]);        // no lacre o Preto é permitido
+const MARCAS = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
+const CAIXAS_PADRAO = { qtdCaixa: 144, qtdBandejas: 6, qtdUnitaria: 24, limiteSem: 250, limiteCom: 200 };
+const COR_HEX = {
+  Branco: "#ffffff", Amarelo: "#f5d000", Verde: "#2e9e44", Azul: "#1f6fd1", Vermelho: "#d32f2f",
+  Laranja: "#f57c00", Rosa: "#f06292", Roxo: "#7b3fb5", Marrom: "#795548", Cinza: "#9e9e9e", Preto: "#111111"
+};
+const CHAVE = "tpms_dados_v1";
+const TIPOS = ["sensores", "rodas", "arames", "combinacoes", "caixas"];
+
+/* =========================================================
+   DADOS NO APARELHO
+   ========================================================= */
+function dadosVazios() {
+  return { sensores: [], rodas: [], arames: [], combinacoes: [], caixas: [], calculo: { linhas: [] }, fila: {}, config: { url: "", senha: "" } };
+}
+let D = carregar();
+function carregar() {
+  try {
+    const t = localStorage.getItem(CHAVE);
+    if (!t) return dadosVazios();
+    const d = Object.assign(dadosVazios(), JSON.parse(t));
+    TIPOS.forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+    if (!d.calculo || !Array.isArray(d.calculo.linhas)) d.calculo = { linhas: [] };
+    if (!d.fila || typeof d.fila !== "object") d.fila = {};
+    return d;
+  } catch (e) { return dadosVazios(); }
+}
+function gravar() { localStorage.setItem(CHAVE, JSON.stringify(D)); }
+function agora() { return new Date().toISOString(); }
+function novoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function ativos(tipo) { return D[tipo].filter(r => !r.apagada); }
+function porId(tipo, id) { return D[tipo].find(r => r.id === id); }
+
+// Grava um registro (novo ou alterado) e coloca na fila de envio
+function salvarRegistro(tipo, reg) {
+  reg.atualizado = agora();
+  const i = D[tipo].findIndex(r => r.id === reg.id);
+  if (i >= 0) D[tipo][i] = reg; else D[tipo].push(reg);
+  D.fila[tipo + ":" + reg.id] = { tipo: tipo, registro: JSON.parse(JSON.stringify(reg)) };
+  gravar();
+  atualizarStatus();
+  sincronizar();
+}
+function excluirRegistro(tipo, id) {
+  const r = porId(tipo, id);
+  if (!r) return;
+  const c = Object.assign({}, r, { apagada: true });
+  salvarRegistro(tipo, c);
+}
+
+function configCaixas() {
+  const c = ativos("caixas")[0];
+  return c ? c : Object.assign({ id: "config" }, CAIXAS_PADRAO);
+}
+
+/* =========================================================
+   CÁLCULO (funções puras, testáveis)
+   ========================================================= */
+// Divide um total em k caixas iguais; as primeiras levam 1 a mais quando sobra resto.
+function dividirEmCaixas(total, limite) {
+  if (total <= 0) return [];
+  const k = Math.ceil(total / limite);
+  const base = Math.floor(total / k), resto = total % k;
+  const caixas = [];
+  for (let i = 0; i < k; i++) caixas.push(base + (i < resto ? 1 : 0));
+  return caixas;
+}
+function bandejasEUnidades(qtd, porBandeja) {
+  return { bandejas: Math.floor(qtd / porBandeja), unidades: qtd % porBandeja };
+}
+// linhas: [{marca, adaptador(bool), qtd}] -> grupos ordenados por marca, sem adaptador primeiro
+function calcularGrupos(linhas, cfg) {
+  const mapa = {};
+  linhas.forEach(l => {
+    const chave = l.marca + "|" + (l.adaptador ? "1" : "0");
+    if (!mapa[chave]) mapa[chave] = { marca: l.marca, adaptador: !!l.adaptador, total: 0 };
+    mapa[chave].total += l.qtd;
+  });
+  const grupos = Object.values(mapa).sort((a, b) =>
+    a.marca === b.marca ? (a.adaptador ? 1 : 0) - (b.adaptador ? 1 : 0) : (a.marca < b.marca ? -1 : 1));
+  grupos.forEach(g => {
+    const limite = g.adaptador ? cfg.limiteCom : cfg.limiteSem;
+    g.limite = limite;
+    g.caixas = dividirEmCaixas(g.total, limite).map(q => Object.assign({ qtd: q }, bandejasEUnidades(q, cfg.qtdUnitaria)));
+  });
+  return grupos;
+}
+
+/* =========================================================
+   AJUDANTES DE TELA
+   ========================================================= */
+const $ = id => document.getElementById(id);
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function bolinha(cor) { return cor ? '<span class="bolinha" style="background:' + (COR_HEX[cor] || "#ccc") + '"></span>' + esc(cor) : ""; }
+function msg(id, texto, tipo) { const m = $(id); m.textContent = texto || ""; m.className = "msg" + (tipo ? " " + tipo : ""); }
+function opcoes(sel, lista, vazio) {
+  sel.innerHTML = (vazio ? '<option value="">' + esc(vazio) + '</option>' : "") +
+    lista.map(o => '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>').join("");
+}
+function ordenarModelo(a, b) { return String(a.modelo).localeCompare(String(b.modelo)); }
+function normalizarModelo(v) { return String(v || "").trim(); }
+function validarModelo(v) { return REGRA_MODELO.regex.test(v); }
+function inteiroPositivo(v) { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; }
+function textoLacre(a) { return a.lacre2 ? bolinha(a.lacre1) + " / " + bolinha(a.lacre2) : bolinha(a.lacre1); }
+function textoAdaptador(r) { return r.adaptador ? "Com adaptador" : "Sem adaptador"; }
+
+// Descrição de uma combinação (com dados atuais de sensor, roda e arame)
+function infoCombo(c) {
+  const s = porId("sensores", c.sensorId), r = porId("rodas", c.rodaId), a = porId("arames", c.arameId);
+  return { s: s && !s.apagada ? s : null, r: r && !r.apagada ? r : null, a: a && !a.apagada ? a : null };
+}
+function tituloCombo(c) {
+  const i = infoCombo(c);
+  return "Sensor " + (i.s ? i.s.modelo : "?") + " · Roda " + (i.r ? i.r.modelo : "?") + " · Arame " + (i.a ? i.a.modelo : "?");
+}
+function subCombo(c) {
+  const i = infoCombo(c);
+  const partes = [];
+  if (i.s) partes.push("Cor " + bolinha(i.s.cor));
+  if (i.r) partes.push("Marca " + esc(i.r.marca) + ' <span class="tag' + (i.r.adaptador ? " com" : "") + '">' + textoAdaptador(i.r) + "</span>");
+  if (i.a) partes.push("Lacre " + textoLacre(i.a));
+  return partes.join(" · ");
+}
+function comboValido(c) { const i = infoCombo(c); return !!(i.s && i.r && i.a); }
+
+/* =========================================================
+   NAVEGAÇÃO
+   ========================================================= */
+document.querySelectorAll("nav.abas button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.abas button").forEach(x => x.classList.toggle("ativa", x === b));
+  document.querySelectorAll(".tela").forEach(t => t.classList.toggle("ativa", t.id === "tela-" + b.dataset.tela));
+  window.scrollTo(0, 0);
+  renderTudo();
+}));
+document.querySelectorAll("#cad-chips button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#cad-chips button").forEach(x => x.classList.toggle("ativa", x === b));
+  document.querySelectorAll(".cad").forEach(c => { c.hidden = c.id !== "cad-" + b.dataset.cad; });
+  renderTudo();
+}));
+
+/* =========================================================
+   SENSORES
+   ========================================================= */
+let editSensor = null;
+function renderSensores() {
+  const lista = ativos("sensores").sort(ordenarModelo);
+  $("sens-lista").innerHTML = lista.length ? lista.map(s =>
+    '<div class="item"><div class="info"><div class="titulo">' + esc(s.modelo) + '</div><div class="sub">' + bolinha(s.cor) + '</div></div>' +
+    '<div class="acoes"><button type="button" data-ed="' + s.id + '">Alterar</button><button type="button" class="excluir" data-ex="' + s.id + '">Excluir</button></div></div>'
+  ).join("") : '<div class="vazio">Nenhum sensor cadastrado.</div>';
+}
+function limparSensor() {
+  editSensor = null;
+  $("sens-titulo").textContent = "Novo sensor";
+  $("sens-modelo").value = "";
+  opcoes($("sens-cor"), CORES_SENSOR.map(c => ({ v: c, t: c })), "Escolha a cor");
+  $("sens-cor").disabled = false;
+  $("sens-nota-cor").textContent = "A cor não pode ser alterada depois de salva.";
+  $("sens-cancelar").hidden = true;
+}
+$("sens-lista").addEventListener("click", e => {
+  const ed = e.target.dataset.ed, ex = e.target.dataset.ex;
+  if (ed) {
+    const s = porId("sensores", ed); editSensor = s.id;
+    $("sens-titulo").textContent = "Alterar sensor " + s.modelo;
+    $("sens-modelo").value = s.modelo;
+    $("sens-cor").value = s.cor; $("sens-cor").disabled = true;
+    $("sens-nota-cor").textContent = "A cor é definitiva. Para trocar, exclua o sensor e cadastre de novo.";
+    $("sens-cancelar").hidden = false; msg("sens-msg", ""); window.scrollTo(0, 0);
+  }
+  if (ex) {
+    const s = porId("sensores", ex);
+    const usos = ativos("combinacoes").filter(c => c.sensorId === ex).length;
+    if (usos) { msg("sens-msg", "O sensor " + s.modelo + " está em " + usos + " combinação(ões). Exclua as combinações primeiro.", "erro"); return; }
+    if (!confirm("Excluir o sensor " + s.modelo + "?")) return;
+    excluirRegistro("sensores", ex); if (editSensor === ex) limparSensor();
+    msg("sens-msg", "Sensor excluído.", "ok"); renderTudo();
+  }
+});
+$("sens-cancelar").addEventListener("click", () => { limparSensor(); msg("sens-msg", ""); });
+$("sens-salvar").addEventListener("click", () => {
+  const modelo = normalizarModelo($("sens-modelo").value), cor = $("sens-cor").value;
+  if (!validarModelo(modelo)) return msg("sens-msg", "O modelo deve ter " + REGRA_MODELO.texto + ".", "erro");
+  if (!cor) return msg("sens-msg", "Escolha a cor.", "erro");
+  if (ativos("sensores").some(s => s.modelo === modelo && s.id !== editSensor)) return msg("sens-msg", "O sensor " + modelo + " já está cadastrado.", "erro");
+  const reg = editSensor ? Object.assign({}, porId("sensores", editSensor), { modelo: modelo }) : { id: novoId(), modelo: modelo, cor: cor, apagada: false };
+  salvarRegistro("sensores", reg);
+  msg("sens-msg", "Sensor " + modelo + " salvo.", "ok"); limparSensor(); renderTudo();
+});
+
+/* =========================================================
+   RODAS
+   ========================================================= */
+let editRoda = null;
+function renderRodas() {
+  const lista = ativos("rodas").sort(ordenarModelo);
+  $("roda-lista").innerHTML = lista.length ? lista.map(r =>
+    '<div class="item"><div class="info"><div class="titulo">' + esc(r.modelo) + '</div><div class="sub">Marca ' + esc(r.marca) +
+    ' · <span class="tag' + (r.adaptador ? " com" : "") + '">' + textoAdaptador(r) + '</span></div></div>' +
+    '<div class="acoes"><button type="button" data-ed="' + r.id + '">Alterar</button><button type="button" class="excluir" data-ex="' + r.id + '">Excluir</button></div></div>'
+  ).join("") : '<div class="vazio">Nenhuma roda cadastrada.</div>';
+}
+function textoCaixaAdaptador() { $("roda-adaptador-texto").textContent = $("roda-adaptador").checked ? "Com adaptador" : "Sem adaptador"; }
+$("roda-adaptador").addEventListener("change", textoCaixaAdaptador);
+function limparRoda() {
+  editRoda = null;
+  $("roda-titulo").textContent = "Nova roda";
+  $("roda-modelo").value = "";
+  opcoes($("roda-marca"), MARCAS.map(m => ({ v: m, t: m })), "Escolha a marca");
+  $("roda-adaptador").checked = false; textoCaixaAdaptador();
+  $("roda-cancelar").hidden = true;
+}
+$("roda-lista").addEventListener("click", e => {
+  const ed = e.target.dataset.ed, ex = e.target.dataset.ex;
+  if (ed) {
+    const r = porId("rodas", ed); editRoda = r.id;
+    $("roda-titulo").textContent = "Alterar roda " + r.modelo;
+    $("roda-modelo").value = r.modelo; $("roda-marca").value = r.marca;
+    $("roda-adaptador").checked = !!r.adaptador; textoCaixaAdaptador();
+    $("roda-cancelar").hidden = false; msg("roda-msg", ""); window.scrollTo(0, 0);
+  }
+  if (ex) {
+    const r = porId("rodas", ex);
+    const usos = ativos("combinacoes").filter(c => c.rodaId === ex).length;
+    if (usos) { msg("roda-msg", "A roda " + r.modelo + " está em " + usos + " combinação(ões). Exclua as combinações primeiro.", "erro"); return; }
+    if (!confirm("Excluir a roda " + r.modelo + "?")) return;
+    excluirRegistro("rodas", ex); if (editRoda === ex) limparRoda();
+    msg("roda-msg", "Roda excluída.", "ok"); renderTudo();
+  }
+});
+$("roda-cancelar").addEventListener("click", () => { limparRoda(); msg("roda-msg", ""); });
+$("roda-salvar").addEventListener("click", () => {
+  const modelo = normalizarModelo($("roda-modelo").value), marca = $("roda-marca").value, adaptador = $("roda-adaptador").checked;
+  if (!validarModelo(modelo)) return msg("roda-msg", "O modelo deve ter " + REGRA_MODELO.texto + ".", "erro");
+  if (!marca) return msg("roda-msg", "Escolha a marca.", "erro");
+  if (ativos("rodas").some(r => r.modelo === modelo && r.id !== editRoda)) return msg("roda-msg", "A roda " + modelo + " já está cadastrada.", "erro");
+  const base = editRoda ? porId("rodas", editRoda) : { id: novoId(), apagada: false };
+  salvarRegistro("rodas", Object.assign({}, base, { modelo: modelo, marca: marca, adaptador: adaptador }));
+  msg("roda-msg", "Roda " + modelo + " salva.", "ok"); limparRoda(); renderTudo();
+});
+
+/* =========================================================
+   ARAMES
+   ========================================================= */
+let editArame = null;
+function renderArames() {
+  const lista = ativos("arames").sort(ordenarModelo);
+  $("aram-lista").innerHTML = lista.length ? lista.map(a =>
+    '<div class="item"><div class="info"><div class="titulo">' + esc(a.modelo) + '</div><div class="sub">Lacre ' + textoLacre(a) + '</div></div>' +
+    '<div class="acoes"><button type="button" data-ed="' + a.id + '">Alterar</button><button type="button" class="excluir" data-ex="' + a.id + '">Excluir</button></div></div>'
+  ).join("") : '<div class="vazio">Nenhum arame cadastrado.</div>';
+}
+function limparArame() {
+  editArame = null;
+  $("aram-titulo").textContent = "Novo arame";
+  $("aram-modelo").value = "";
+  opcoes($("aram-lacre1"), CORES_LACRE.map(c => ({ v: c, t: c })), "Escolha a cor");
+  opcoes($("aram-lacre2"), CORES_LACRE.map(c => ({ v: c, t: c })), "(nenhuma, lacre de uma cor)");
+  $("aram-cancelar").hidden = true;
+}
+$("aram-lista").addEventListener("click", e => {
+  const ed = e.target.dataset.ed, ex = e.target.dataset.ex;
+  if (ed) {
+    const a = porId("arames", ed); editArame = a.id;
+    $("aram-titulo").textContent = "Alterar arame " + a.modelo;
+    $("aram-modelo").value = a.modelo; $("aram-lacre1").value = a.lacre1; $("aram-lacre2").value = a.lacre2 || "";
+    $("aram-cancelar").hidden = false; msg("aram-msg", ""); window.scrollTo(0, 0);
+  }
+  if (ex) {
+    const a = porId("arames", ex);
+    const usos = ativos("combinacoes").filter(c => c.arameId === ex).length;
+    if (usos) { msg("aram-msg", "O arame " + a.modelo + " está em " + usos + " combinação(ões). Exclua as combinações primeiro.", "erro"); return; }
+    if (!confirm("Excluir o arame " + a.modelo + "?")) return;
+    excluirRegistro("arames", ex); if (editArame === ex) limparArame();
+    msg("aram-msg", "Arame excluído.", "ok"); renderTudo();
+  }
+});
+$("aram-cancelar").addEventListener("click", () => { limparArame(); msg("aram-msg", ""); });
+$("aram-salvar").addEventListener("click", () => {
+  const modelo = normalizarModelo($("aram-modelo").value), l1 = $("aram-lacre1").value, l2 = $("aram-lacre2").value;
+  if (!validarModelo(modelo)) return msg("aram-msg", "O modelo deve ter " + REGRA_MODELO.texto + ".", "erro");
+  if (!l1) return msg("aram-msg", "Escolha a cor do lacre 1.", "erro");
+  if (l2 && l2 === l1) return msg("aram-msg", "A cor do lacre 2 deve ser diferente da cor 1 (ou deixe sem).", "erro");
+  if (ativos("arames").some(a => a.modelo === modelo && a.id !== editArame)) return msg("aram-msg", "O arame " + modelo + " já está cadastrado.", "erro");
+  const base = editArame ? porId("arames", editArame) : { id: novoId(), apagada: false };
+  salvarRegistro("arames", Object.assign({}, base, { modelo: modelo, lacre1: l1, lacre2: l2 }));
+  msg("aram-msg", "Arame " + modelo + " salvo.", "ok"); limparArame(); renderTudo();
+});
+
+/* =========================================================
+   COMBINAÇÕES
+   ========================================================= */
+let editCombo = null;
+function preencherSelectsCombo() {
+  const vs = $("comb-sensor").value, vr = $("comb-roda").value, va = $("comb-arame").value;
+  opcoes($("comb-sensor"), ativos("sensores").sort(ordenarModelo).map(s => ({ v: s.id, t: s.modelo + " (" + s.cor + ")" })), "Escolha o sensor");
+  opcoes($("comb-roda"), ativos("rodas").sort(ordenarModelo).map(r => ({ v: r.id, t: r.modelo + " (Marca " + r.marca + ", " + textoAdaptador(r) + ")" })), "Escolha a roda");
+  opcoes($("comb-arame"), ativos("arames").sort(ordenarModelo).map(a => ({ v: a.id, t: a.modelo + " (Lacre " + a.lacre1 + (a.lacre2 ? "/" + a.lacre2 : "") + ")" })), "Escolha o arame");
+  $("comb-sensor").value = vs; $("comb-roda").value = vr; $("comb-arame").value = va;
+}
+function combosOrdenados() {
+  return ativos("combinacoes").slice().sort((a, b) => tituloCombo(a).localeCompare(tituloCombo(b)));
+}
+function renderCombos() {
+  preencherSelectsCombo();
+  const lista = combosOrdenados();
+  $("comb-lista").innerHTML = lista.length ? lista.map(c =>
+    '<div class="item"><div class="info"><div class="titulo">' + esc(tituloCombo(c)) + '</div><div class="sub">' + subCombo(c) + '</div></div>' +
+    '<div class="acoes"><button type="button" data-ed="' + c.id + '">Alterar</button><button type="button" class="excluir" data-ex="' + c.id + '">Excluir</button></div></div>'
+  ).join("") : '<div class="vazio">Nenhuma combinação cadastrada. Cadastre antes os sensores, as rodas e os arames.</div>';
+}
+function limparCombo() {
+  editCombo = null; $("comb-titulo").textContent = "Nova combinação";
+  $("comb-sensor").value = ""; $("comb-roda").value = ""; $("comb-arame").value = "";
+  $("comb-cancelar").hidden = true;
+}
+$("comb-lista").addEventListener("click", e => {
+  const ed = e.target.dataset.ed, ex = e.target.dataset.ex;
+  if (ed) {
+    const c = porId("combinacoes", ed); editCombo = c.id;
+    $("comb-titulo").textContent = "Alterar combinação";
+    $("comb-sensor").value = c.sensorId; $("comb-roda").value = c.rodaId; $("comb-arame").value = c.arameId;
+    $("comb-cancelar").hidden = false; msg("comb-msg", ""); window.scrollTo(0, 0);
+  }
+  if (ex) {
+    const c = porId("combinacoes", ex);
+    if (!confirm("Excluir a combinação " + tituloCombo(c) + "?")) return;
+    excluirRegistro("combinacoes", ex); if (editCombo === ex) limparCombo();
+    msg("comb-msg", "Combinação excluída.", "ok"); renderTudo();
+  }
+});
+$("comb-cancelar").addEventListener("click", () => { limparCombo(); msg("comb-msg", ""); });
+$("comb-salvar").addEventListener("click", () => {
+  const sensorId = $("comb-sensor").value, rodaId = $("comb-roda").value, arameId = $("comb-arame").value;
+  if (!sensorId || !rodaId || !arameId) return msg("comb-msg", "Escolha o sensor, a roda e o arame.", "erro");
+  if (ativos("combinacoes").some(c => c.sensorId === sensorId && c.rodaId === rodaId && c.arameId === arameId && c.id !== editCombo))
+    return msg("comb-msg", "Essa combinação já está cadastrada.", "erro");
+  const base = editCombo ? porId("combinacoes", editCombo) : { id: novoId(), apagada: false };
+  const s = porId("sensores", sensorId), r = porId("rodas", rodaId), a = porId("arames", arameId);
+  // Os modelos vão junto só para a planilha ficar legível
+  salvarRegistro("combinacoes", Object.assign({}, base, { sensorId: sensorId, rodaId: rodaId, arameId: arameId, sensor: s.modelo, roda: r.modelo, arame: a.modelo }));
+  msg("comb-msg", "Combinação salva.", "ok"); limparCombo(); renderTudo();
+});
+
+/* =========================================================
+   CAIXAS
+   ========================================================= */
+function renderCaixas() {
+  const c = configCaixas();
+  $("cx-caixa").value = c.qtdCaixa; $("cx-bandejas").value = c.qtdBandejas; $("cx-unitaria").value = c.qtdUnitaria;
+  $("cx-lim-sem").value = c.limiteSem; $("cx-lim-com").value = c.limiteCom;
+}
+$("cx-salvar").addEventListener("click", () => {
+  const v = {
+    qtdCaixa: inteiroPositivo($("cx-caixa").value), qtdBandejas: inteiroPositivo($("cx-bandejas").value),
+    qtdUnitaria: inteiroPositivo($("cx-unitaria").value), limiteSem: inteiroPositivo($("cx-lim-sem").value),
+    limiteCom: inteiroPositivo($("cx-lim-com").value)
+  };
+  if (Object.values(v).some(x => x === null)) return msg("cx-msg", "Preencha todos os campos com números inteiros maiores que zero.", "erro");
+  if (v.qtdBandejas * v.qtdUnitaria !== v.qtdCaixa)
+    return msg("cx-msg", "Os números não batem: " + v.qtdBandejas + " bandejas × " + v.qtdUnitaria + " = " + (v.qtdBandejas * v.qtdUnitaria) + ", mas a quantidade da caixa é " + v.qtdCaixa + ".", "erro");
+  salvarRegistro("caixas", Object.assign({}, configCaixas(), { id: "config", apagada: false }, v));
+  msg("cx-msg", "Caixas salvas.", "ok"); renderTudo();
+});
+
+/* =========================================================
+   CALCULAR
+   ========================================================= */
+function renderSelectCalc() {
+  const busca = $("calc-busca").value.trim();
+  const atual = $("calc-combo").value;
+  let lista = combosOrdenados().filter(comboValido);
+  if (busca) lista = lista.filter(c => { const i = infoCombo(c); return [i.s.modelo, i.r.modelo, i.a.modelo].some(m => String(m).indexOf(busca) >= 0); });
+  opcoes($("calc-combo"), lista.map(c => {
+    const i = infoCombo(c);
+    return { v: c.id, t: "S " + i.s.modelo + " · R " + i.r.modelo + " · A " + i.a.modelo + " — Marca " + i.r.marca + (i.r.adaptador ? " c/ adapt." : "") };
+  }), lista.length ? "Escolha a combinação" : (busca ? "Nada encontrado" : "Nenhuma combinação cadastrada"));
+  if (lista.some(c => c.id === atual)) $("calc-combo").value = atual;
+}
+function renderCalculo() {
+  renderSelectCalc();
+  const linhas = D.calculo.linhas;
+  $("calc-linhas").innerHTML = linhas.length ? linhas.map((l, idx) => {
+    const c = porId("combinacoes", l.comboId);
+    const ok = c && !c.apagada && comboValido(c);
+    return '<div class="item"><div class="info"><div class="titulo">' + (ok ? esc(tituloCombo(c)) : "Combinação excluída (fora da conta)") +
+      ' — <b>' + l.qtd + '</b></div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
+      '<div class="acoes"><button type="button" class="excluir" data-rm="' + idx + '">Remover</button></div></div>';
+  }).join("") : '<div class="vazio">Nenhum lançamento.</div>';
+
+  const cfg = configCaixas();
+  const dados = [];
+  linhas.forEach(l => {
+    const c = porId("combinacoes", l.comboId);
+    if (c && !c.apagada && comboValido(c)) { const r = infoCombo(c).r; dados.push({ marca: r.marca, adaptador: !!r.adaptador, qtd: l.qtd }); }
+  });
+  const grupos = calcularGrupos(dados, cfg);
+  if (!grupos.length) { $("calc-resultado").innerHTML = '<div class="vazio">Adicione lançamentos para ver o resultado.</div>'; return; }
+  let total = 0;
+  $("calc-resultado").innerHTML = grupos.map(g => {
+    total += g.total;
+    // junta caixas iguais: "2 caixas de 153"
+    const iguais = [];
+    g.caixas.forEach(cx => { const u = iguais.find(x => x.qtd === cx.qtd); if (u) u.n++; else iguais.push(Object.assign({ n: 1 }, cx)); });
+    return '<div class="grupo"><div class="cab"><span>Marca ' + esc(g.marca) + ' <span class="tag' + (g.adaptador ? " com" : "") + '">' +
+      (g.adaptador ? "Com adaptador" : "Sem adaptador") + '</span></span><span class="tot">' + g.total + '</span></div>' +
+      '<div class="det">' + g.caixas.length + (g.caixas.length === 1 ? " caixa" : " caixas") + ' (limite ' + g.limite + ' por caixa)</div>' +
+      iguais.map(x => '<div class="caixa"><b>' + x.n + (x.n === 1 ? " caixa" : " caixas") + ' de ' + x.qtd + '</b> → cada: ' +
+        x.bandejas + (x.bandejas === 1 ? " bandeja" : " bandejas") + ' + ' + x.unidades + (x.unidades === 1 ? " unidade" : " unidades") + '</div>').join("") +
+      '</div>';
+  }).join("") + '<div class="total-geral">Total geral: ' + total + '</div>';
+}
+$("calc-busca").addEventListener("input", renderSelectCalc);
+$("calc-adicionar").addEventListener("click", () => {
+  const comboId = $("calc-combo").value, qtd = inteiroPositivo($("calc-qtd").value);
+  if (!comboId) return msg("calc-msg", "Escolha a combinação.", "erro");
+  if (!qtd) return msg("calc-msg", "Digite uma quantidade inteira maior que zero.", "erro");
+  const existente = D.calculo.linhas.find(l => l.comboId === comboId);
+  if (existente) existente.qtd += qtd; else D.calculo.linhas.push({ comboId: comboId, qtd: qtd });
+  gravar();
+  $("calc-qtd").value = ""; msg("calc-msg", existente ? "Quantidade somada ao lançamento existente." : "Adicionado.", "ok");
+  renderCalculo();
+});
+$("calc-linhas").addEventListener("click", e => {
+  const rm = e.target.dataset.rm;
+  if (rm === undefined) return;
+  D.calculo.linhas.splice(Number(rm), 1); gravar(); renderCalculo();
+});
+$("calc-novo").addEventListener("click", () => {
+  if (D.calculo.linhas.length && !confirm("Apagar o cálculo atual e começar um novo?")) return;
+  D.calculo = { linhas: [] }; gravar(); msg("calc-msg", ""); renderCalculo();
+});
+
+/* =========================================================
+   SINCRONIZAÇÃO COM A PLANILHA (fila offline)
+   ========================================================= */
+let sincronizando = false;
+function atualizarStatus(texto, classe) {
+  const b = $("status");
+  const pend = Object.keys(D.fila).length;
+  if (!D.config.url || !D.config.senha) { b.textContent = "Planilha não configurada"; b.className = "erro"; return; }
+  if (texto) { b.textContent = texto; b.className = classe || ""; return; }
+  if (!navigator.onLine) { b.textContent = pend ? "Sem internet · " + pend + " pend." : "Sem internet"; b.className = "pend"; return; }
+  if (pend) { b.textContent = pend + (pend === 1 ? " pendente" : " pendentes"); b.className = "pend"; }
+  else { b.textContent = "Sincronizado"; b.className = "ok"; }
+}
+// Junta o que veio da planilha: vale a alteração mais recente (coluna Atualizado)
+function mesclar(remoto) {
+  let mudou = false;
+  TIPOS.forEach(tipo => {
+    (remoto[tipo] || []).forEach(r => {
+      const i = D[tipo].findIndex(x => x.id === r.id);
+      if (i < 0) { D[tipo].push(r); mudou = true; }
+      else if (String(r.atualizado) > String(D[tipo][i].atualizado || "")) { D[tipo][i] = r; mudou = true; }
+    });
+  });
+  return mudou;
+}
+async function sincronizar() {
+  if (sincronizando || !D.config.url || !D.config.senha) { atualizarStatus(); return; }
+  if (!navigator.onLine) { atualizarStatus(); return; }
+  sincronizando = true;
+  atualizarStatus("Enviando…", "");
+  const enviados = Object.assign({}, D.fila);
+  try {
+    const resp = await fetch(D.config.url, {
+      method: "POST",
+      body: JSON.stringify({ senha: D.config.senha, acao: "sincronizar", registros: Object.values(enviados) })
+    });
+    const j = await resp.json();
+    if (!j.ok) throw new Error(j.erro || "Erro no script");
+    // tira da fila só o que não mudou durante o envio
+    Object.keys(enviados).forEach(k => {
+      if (D.fila[k] && D.fila[k].registro.atualizado === enviados[k].registro.atualizado) delete D.fila[k];
+    });
+    mesclar(j.dados || {});
+    gravar();
+    sincronizando = false;
+    atualizarStatus();
+    renderTudo();
+    return true;
+  } catch (e) {
+    sincronizando = false;
+    atualizarStatus("Erro ao enviar · tocar p/ tentar", "erro");
+    return false;
+  }
+}
+$("status").addEventListener("click", sincronizar);
+window.addEventListener("online", sincronizar);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(); });
+setInterval(sincronizar, 60000);
+
+/* =========================================================
+   AJUSTES E BACKUP
+   ========================================================= */
+function renderAjustes() { $("cfg-url").value = D.config.url || ""; $("cfg-senha").value = D.config.senha || ""; }
+$("cfg-salvar").addEventListener("click", async () => {
+  const url = $("cfg-url").value.trim(), senha = $("cfg-senha").value;
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return msg("cfg-msg", "O URL deve começar com https://script.google.com/ e terminar com /exec.", "erro");
+  if (!senha) return msg("cfg-msg", "Digite a senha.", "erro");
+  D.config = { url: url, senha: senha }; gravar();
+  msg("cfg-msg", "Testando…", "");
+  const ok = await sincronizar();
+  msg("cfg-msg", ok ? "Conectado à planilha." : "Não conectou. Confira o URL, a senha e a internet.", ok ? "ok" : "erro");
+});
+$("bk-exportar").addEventListener("click", () => {
+  const copia = { app: "calculo-tpms", versao: 1, exportado: agora() };
+  TIPOS.forEach(t => copia[t] = D[t]);
+  copia.calculo = D.calculo;
+  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "backup-tpms-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  msg("bk-msg", "Backup exportado.", "ok");
+});
+$("bk-importar").addEventListener("click", () => $("bk-arquivo").click());
+$("bk-arquivo").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const texto = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => erro(new Error("não deu para ler o arquivo")); r.readAsText(f); });
+    const j = JSON.parse(texto);
+    if (j.app !== "calculo-tpms") throw new Error("Este arquivo não é um backup do Cálculo TPMS.");
+    if (!confirm("Importar o backup? Os cadastros do arquivo substituem os iguais deste aparelho e são enviados para a planilha.")) return;
+    TIPOS.forEach(t => (j[t] || []).forEach(r => {
+      const i = D[t].findIndex(x => x.id === r.id);
+      if (i >= 0) D[t][i] = r; else D[t].push(r);
+      D.fila[t + ":" + r.id] = { tipo: t, registro: r };
+    }));
+    if (j.calculo && Array.isArray(j.calculo.linhas)) D.calculo = j.calculo;
+    gravar(); renderTudo(); sincronizar();
+    msg("bk-msg", "Backup importado.", "ok");
+  } catch (err) { msg("bk-msg", "Não foi possível importar: " + err.message, "erro"); }
+});
+
+/* =========================================================
+   INÍCIO
+   ========================================================= */
+function renderTudo() {
+  renderCalculo(); renderCombos(); renderSensores(); renderRodas(); renderArames(); renderAjustes();
+  atualizarStatus(sincronizando ? "Enviando…" : undefined);
+}
+limparSensor(); limparRoda(); limparArame(); limparCombo(); renderCaixas();
+renderTudo();
+sincronizar();
+</script>
+</body>
+</html>
