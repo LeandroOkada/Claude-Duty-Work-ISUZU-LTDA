@@ -101,6 +101,9 @@
   .grupo .cab .tot { color: var(--azul); }
   .grupo .det { font-size: 14px; margin-top: 6px; }
   .grupo .caixa { background: var(--azul-claro); border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-size: 15px; }
+  .grupo label.caixa { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--texto); cursor: pointer; }
+  .grupo label.caixa input { width: 24px; height: 24px; flex: none; }
+  .grupo label.caixa.feita { background: #e3f4e8; color: var(--cinza); text-decoration: line-through; }
   .total-geral { font-size: 17px; font-weight: 700; text-align: right; margin-top: 6px; }
   .tag { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: #eef1f4; color: var(--cinza); }
   .tag.com { background: #fff1e0; color: var(--laranja); }
@@ -299,7 +302,7 @@ const TIPOS = ["sensores", "rodas", "arames", "combinacoes", "caixas"];
    DADOS NO APARELHO
    ========================================================= */
 function dadosVazios() {
-  return { sensores: [], rodas: [], arames: [], combinacoes: [], caixas: [], calculo: { linhas: [] }, fila: {}, config: { url: "", senha: "" } };
+  return { sensores: [], rodas: [], arames: [], combinacoes: [], caixas: [], calculo: { linhas: [], feitas: {} }, fila: {}, config: { url: "", senha: "" } };
 }
 let D = carregar();
 function carregar() {
@@ -309,6 +312,7 @@ function carregar() {
     const d = Object.assign(dadosVazios(), JSON.parse(t));
     TIPOS.forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.calculo || !Array.isArray(d.calculo.linhas)) d.calculo = { linhas: [] };
+    if (!d.calculo.feitas || typeof d.calculo.feitas !== "object") d.calculo.feitas = {};
     if (!d.fila || typeof d.fila !== "object") d.fila = {};
     return d;
   } catch (e) { return dadosVazios(); }
@@ -674,7 +678,7 @@ function renderCalculo() {
     const c = porId("combinacoes", l.comboId);
     const ok = c && !c.apagada && comboValido(c);
     return '<div class="item"><div class="info"><div class="titulo">' + (ok ? esc(tituloCombo(c)) : "Combinação excluída (fora da conta)") +
-      ' — <b>' + l.qtd + '</b></div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
+      ' — Quantidade: <b>' + l.qtd + '</b></div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
       '<div class="acoes"><button type="button" class="excluir" data-rm="' + idx + '">Remover</button></div></div>';
   }).join("") : '<div class="vazio">Nenhum lançamento.</div>';
 
@@ -692,13 +696,30 @@ function renderCalculo() {
     return '<div class="grupo"><div class="cab"><span>Marca ' + esc(g.marca) + ' <span class="tag' + (g.adaptador ? " com" : "") + '">' +
       (g.adaptador ? "Com adaptador" : "Sem adaptador") + '</span></span><span class="tot">' + g.total + '</span></div>' +
       '<div class="det">' + g.partes.length + (g.partes.length === 1 ? " parte" : " partes iguais") + ' (limite ' + g.limite + ' por parte)</div>' +
-      g.partes.map((x, i) => '<div class="caixa"><b>Parte ' + (i + 1) + ': ' + x.qtd + '</b> → ' +
-        x.caixas + (x.caixas === 1 ? " caixa" : " caixas") + ' + ' +
-        x.bandejas + (x.bandejas === 1 ? " bandeja" : " bandejas") + ' + ' +
-        x.unidades + (x.unidades === 1 ? " unidade" : " unidades") + '</div>').join("") +
+      g.partes.map((x, i) => {
+        const chave = g.marca + "|" + (g.adaptador ? 1 : 0) + "|" + g.total + "|" + i;
+        const feita = !!D.calculo.feitas[chave];
+        return '<label class="caixa' + (feita ? " feita" : "") + '"><span><b>' + x.qtd + ' unidades:</b> ' + textoParte(x) + '</span>' +
+          '<input type="checkbox" data-feita="' + esc(chave) + '"' + (feita ? " checked" : "") + ' aria-label="Caixa separada"></label>';
+      }).join("") +
       '</div>';
   }).join("") + '<div class="total-geral">Total geral: ' + total + '</div>';
 }
+// "1 caixa + 18 unidades" (não mostra o que for zero)
+function textoParte(x) {
+  const p = [];
+  if (x.caixas) p.push(x.caixas + (x.caixas === 1 ? " caixa" : " caixas"));
+  if (x.bandejas) p.push(x.bandejas + (x.bandejas === 1 ? " bandeja" : " bandejas"));
+  if (x.unidades) p.push(x.unidades + (x.unidades === 1 ? " unidade" : " unidades"));
+  return p.join(" + ");
+}
+// Marcar caixa separada (fica guardado junto com o cálculo)
+$("calc-resultado").addEventListener("change", e => {
+  const chave = e.target.dataset.feita;
+  if (chave === undefined) return;
+  if (e.target.checked) D.calculo.feitas[chave] = true; else delete D.calculo.feitas[chave];
+  gravar(); renderCalculo();
+});
 $("calc-busca").addEventListener("input", renderSelectCalc);
 $("calc-adicionar").addEventListener("click", () => {
   const comboId = $("calc-combo").value, qtd = inteiroPositivo($("calc-qtd").value);
@@ -717,7 +738,7 @@ $("calc-linhas").addEventListener("click", e => {
 });
 $("calc-novo").addEventListener("click", () => {
   if (D.calculo.linhas.length && !confirm("Apagar o cálculo atual e começar um novo?")) return;
-  D.calculo = { linhas: [] }; gravar(); msg("calc-msg", ""); renderCalculo();
+  D.calculo = { linhas: [], feitas: {} }; gravar(); msg("calc-msg", ""); renderCalculo();
 });
 
 /* =========================================================
@@ -818,7 +839,7 @@ $("bk-arquivo").addEventListener("change", async e => {
       if (i >= 0) D[t][i] = r; else D[t].push(r);
       D.fila[t + ":" + r.id] = { tipo: t, registro: r };
     }));
-    if (j.calculo && Array.isArray(j.calculo.linhas)) D.calculo = j.calculo;
+    if (j.calculo && Array.isArray(j.calculo.linhas)) D.calculo = { linhas: j.calculo.linhas, feitas: j.calculo.feitas || {} };
     gravar(); renderTudo(); sincronizar();
     msg("bk-msg", "Backup importado.", "ok");
   } catch (err) { msg("bk-msg", "Não foi possível importar: " + err.message, "erro"); }
