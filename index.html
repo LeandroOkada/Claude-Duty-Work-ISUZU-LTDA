@@ -353,8 +353,10 @@ function dividirEmCaixas(total, limite) {
   for (let i = 0; i < k; i++) caixas.push(base + (i < resto ? 1 : 0));
   return caixas;
 }
-function bandejasEUnidades(qtd, porBandeja) {
-  return { bandejas: Math.floor(qtd / porBandeja), unidades: qtd % porBandeja };
+// Detalha uma parte em caixas fechadas, bandejas e unidades soltas
+function detalharParte(qtd, cfg) {
+  const caixas = Math.floor(qtd / cfg.qtdCaixa), resto = qtd % cfg.qtdCaixa;
+  return { caixas: caixas, bandejas: Math.floor(resto / cfg.qtdUnitaria), unidades: resto % cfg.qtdUnitaria };
 }
 // linhas: [{marca, adaptador(bool), qtd}] -> grupos ordenados por marca, sem adaptador primeiro
 function calcularGrupos(linhas, cfg) {
@@ -369,7 +371,7 @@ function calcularGrupos(linhas, cfg) {
   grupos.forEach(g => {
     const limite = g.adaptador ? cfg.limiteCom : cfg.limiteSem;
     g.limite = limite;
-    g.caixas = dividirEmCaixas(g.total, limite).map(q => Object.assign({ qtd: q }, bandejasEUnidades(q, cfg.qtdUnitaria)));
+    g.partes = dividirEmCaixas(g.total, limite).map(q => Object.assign({ qtd: q }, detalharParte(q, cfg)));
   });
   return grupos;
 }
@@ -687,14 +689,13 @@ function renderCalculo() {
   let total = 0;
   $("calc-resultado").innerHTML = grupos.map(g => {
     total += g.total;
-    // junta caixas iguais: "2 caixas de 153"
-    const iguais = [];
-    g.caixas.forEach(cx => { const u = iguais.find(x => x.qtd === cx.qtd); if (u) u.n++; else iguais.push(Object.assign({ n: 1 }, cx)); });
     return '<div class="grupo"><div class="cab"><span>Marca ' + esc(g.marca) + ' <span class="tag' + (g.adaptador ? " com" : "") + '">' +
       (g.adaptador ? "Com adaptador" : "Sem adaptador") + '</span></span><span class="tot">' + g.total + '</span></div>' +
-      '<div class="det">' + g.caixas.length + (g.caixas.length === 1 ? " caixa" : " caixas") + ' (limite ' + g.limite + ' por caixa)</div>' +
-      iguais.map(x => '<div class="caixa"><b>' + x.n + (x.n === 1 ? " caixa" : " caixas") + ' de ' + x.qtd + '</b> → cada: ' +
-        x.bandejas + (x.bandejas === 1 ? " bandeja" : " bandejas") + ' + ' + x.unidades + (x.unidades === 1 ? " unidade" : " unidades") + '</div>').join("") +
+      '<div class="det">' + g.partes.length + (g.partes.length === 1 ? " parte" : " partes iguais") + ' (limite ' + g.limite + ' por parte)</div>' +
+      g.partes.map((x, i) => '<div class="caixa"><b>Parte ' + (i + 1) + ': ' + x.qtd + '</b> → ' +
+        x.caixas + (x.caixas === 1 ? " caixa" : " caixas") + ' + ' +
+        x.bandejas + (x.bandejas === 1 ? " bandeja" : " bandejas") + ' + ' +
+        x.unidades + (x.unidades === 1 ? " unidade" : " unidades") + '</div>').join("") +
       '</div>';
   }).join("") + '<div class="total-geral">Total geral: ' + total + '</div>';
 }
