@@ -678,7 +678,7 @@ function renderCalculo() {
     const c = porId("combinacoes", l.comboId);
     const ok = c && !c.apagada && comboValido(c);
     return '<div class="item"><div class="info"><div class="titulo">' + (ok ? esc(tituloCombo(c)) : "Combinação excluída (fora da conta)") +
-      ' — Quantidade: <b>' + l.qtd + '</b></div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
+      ' — <b>' + l.qtd + '</b> unidades</div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
       '<div class="acoes"><button type="button" class="excluir" data-rm="' + idx + '">Remover</button></div></div>';
   }).join("") : '<div class="vazio">Nenhum lançamento.</div>';
 
@@ -703,7 +703,7 @@ function renderCalculo() {
           '<input type="checkbox" data-feita="' + esc(chave) + '"' + (feita ? " checked" : "") + ' aria-label="Caixa separada"></label>';
       }).join("") +
       '</div>';
-  }).join("") + '<div class="total-geral">Total geral: ' + total + '</div>';
+  }).join("") + '<div class="total-geral">Total unitário: ' + total + '</div>';
 }
 // "1 caixa + 18 unidades" (não mostra o que for zero)
 function textoParte(x) {
