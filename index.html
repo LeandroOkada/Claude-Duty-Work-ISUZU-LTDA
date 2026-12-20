@@ -29,6 +29,12 @@
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   header h1 { font-size: 18px; margin: 0; }
+  .calc-abas { display: flex; gap: 4px; background: rgba(255,255,255,.14); border-radius: 10px; padding: 3px; }
+  .calc-abas button {
+    border: 0; border-radius: 8px; padding: 6px 16px; font-size: 15px; font-weight: 600; cursor: pointer;
+    background: none; color: rgba(255,255,255,.8);
+  }
+  .calc-abas button.ativa { background: #fff; color: var(--azul); }
   #status {
     border: 0; border-radius: 14px; padding: 5px 10px; font-size: 13px; cursor: pointer;
     background: rgba(255,255,255,.18); color: #fff;
@@ -113,7 +119,10 @@
 </head>
 <body>
 <header>
-  <h1>Cálculo TPMS</h1>
+  <div class="calc-abas" id="calc-abas" role="tablist">
+    <button type="button" role="tab" data-modo="tpms" class="ativa">TPMS</button>
+    <button type="button" role="tab" data-modo="rodas">Rodas</button>
+  </div>
   <button id="status" type="button" title="Tocar para enviar agora">…</button>
 </header>
 
@@ -121,7 +130,7 @@
   <!-- ===================== CALCULAR ===================== -->
   <section id="tela-calcular" class="tela ativa">
     <div class="cartao">
-      <h2>Adicionar ao cálculo</h2>
+      <h2 id="calc-titulo">Adicionar ao cálculo de TPMS</h2>
       <label for="calc-busca">Buscar combinação (sensor, roda ou arame)</label>
       <input id="calc-busca" type="text" inputmode="numeric" placeholder="Ex.: 1234" autocomplete="off">
       <label for="calc-combo">Combinação</label>
@@ -138,7 +147,11 @@
     </div>
 
     <div class="cartao">
-      <h2>Resultado por marca</h2>
+      <h2 id="calc-titulo-res">Resultado por marca</h2>
+      <div class="chips" id="calc-modo-rodas" hidden>
+        <button type="button" data-modo-rodas="paletes" class="ativa">Por paletes</button>
+        <button type="button" data-modo-rodas="bandejas">Por bandejas</button>
+      </div>
       <div id="calc-resultado"></div>
       <button class="btn perigo largo" id="calc-novo" type="button">Novo cálculo</button>
     </div>
@@ -152,6 +165,7 @@
       <button type="button" data-cad="rodas">Rodas</button>
       <button type="button" data-cad="arames">Arames</button>
       <button type="button" data-cad="caixas">Caixas</button>
+      <button type="button" data-cad="paletes">Paletes</button>
     </div>
 
     <!-- Combinações -->
@@ -199,6 +213,8 @@
         <input id="roda-modelo" type="text" inputmode="numeric" autocomplete="off">
         <label for="roda-marca">Marca</label>
         <select id="roda-marca"></select>
+        <label for="roda-dimensao">Dimensão da roda</label>
+        <select id="roda-dimensao"></select>
         <label class="marcacao" for="roda-adaptador">
           <input id="roda-adaptador" type="checkbox">
           <span id="roda-adaptador-texto">Sem adaptador</span>
@@ -249,6 +265,27 @@
         <div class="msg" id="cx-msg"></div>
       </div>
     </div>
+
+    <!-- Paletes -->
+    <div class="cad" id="cad-paletes" hidden>
+      <div class="cartao">
+        <h2 id="pal-titulo">Novo palete</h2>
+        <label for="pal-dimensao">Dimensão da roda</label>
+        <select id="pal-dimensao"></select>
+        <label for="pal-rodas">Quantidade de rodas dentro do palete</label>
+        <input id="pal-rodas" type="number" inputmode="numeric" min="1" step="1">
+        <label for="pal-bandejas">Quantidade de bandejas no palete</label>
+        <input id="pal-bandejas" type="number" inputmode="numeric" min="1" step="1">
+        <label for="pal-por-bandeja">Quantidade de rodas na bandeja</label>
+        <input id="pal-por-bandeja" type="number" inputmode="numeric" min="1" step="1">
+        <div class="linha">
+          <button class="btn" id="pal-salvar" type="button">Salvar</button>
+          <button class="btn sec" id="pal-cancelar" type="button" hidden>Cancelar</button>
+        </div>
+        <div class="msg" id="pal-msg"></div>
+      </div>
+      <div class="cartao"><h2>Paletes gravados</h2><div id="pal-lista"></div></div>
+    </div>
   </section>
 
   <!-- ===================== AJUSTES ===================== -->
@@ -268,6 +305,7 @@
       <button class="btn sec largo" id="bk-importar" type="button">Importar (.json)</button>
       <input id="bk-arquivo" type="file" accept=".json,application/json" hidden>
       <div class="msg" id="bk-msg"></div>
+      <small class="nota">Versão do app: 2026-12-20 (rodas e paletes)</small>
     </div>
   </section>
 </main>
@@ -291,18 +329,20 @@ const CORES_SENSOR = CORES_BASICAS.slice();                 // sem Preto (o sens
 const CORES_LACRE = CORES_BASICAS.concat(["Preto"]);        // no lacre o Preto é permitido
 const MARCAS = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
 const CAIXAS_PADRAO = { qtdCaixa: 144, qtdBandejas: 6, qtdUnitaria: 24, limiteSem: 250, limiteCom: 200 };
+// Dimensões de roda do cadastro de Paletes (mudar só aqui)
+const DIMENSOES_RODA = ["19 Inch", "17.5 Inch", "17.0 Inch", "15.5 Inch"];
 const COR_HEX = {
   Branco: "#ffffff", Amarelo: "#f5d000", Verde: "#2e9e44", Azul: "#1f6fd1", Vermelho: "#d32f2f",
   Laranja: "#f57c00", Rosa: "#f06292", Roxo: "#7b3fb5", Marrom: "#795548", Cinza: "#9e9e9e", Preto: "#111111"
 };
 const CHAVE = "tpms_dados_v1";
-const TIPOS = ["sensores", "rodas", "arames", "combinacoes", "caixas"];
+const TIPOS = ["sensores", "rodas", "arames", "combinacoes", "caixas", "paletes"];
 
 /* =========================================================
    DADOS NO APARELHO
    ========================================================= */
 function dadosVazios() {
-  return { sensores: [], rodas: [], arames: [], combinacoes: [], caixas: [], calculo: { linhas: [], feitas: {} }, fila: {}, config: { url: "", senha: "" } };
+  return { sensores: [], rodas: [], arames: [], combinacoes: [], caixas: [], paletes: [], calculo: { linhas: [], feitas: {} }, calculoRodas: { linhas: [], feitas: {} }, modoCalc: "tpms", modoRodas: "paletes", fila: {}, config: { url: "", senha: "" } };
 }
 let D = carregar();
 function carregar() {
@@ -313,6 +353,10 @@ function carregar() {
     TIPOS.forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.calculo || !Array.isArray(d.calculo.linhas)) d.calculo = { linhas: [] };
     if (!d.calculo.feitas || typeof d.calculo.feitas !== "object") d.calculo.feitas = {};
+    if (!d.calculoRodas || !Array.isArray(d.calculoRodas.linhas)) d.calculoRodas = { linhas: [] };
+    if (!d.calculoRodas.feitas || typeof d.calculoRodas.feitas !== "object") d.calculoRodas.feitas = {};
+    if (d.modoCalc !== "rodas") d.modoCalc = "tpms";
+    if (d.modoRodas !== "bandejas") d.modoRodas = "paletes";
     if (!d.fila || typeof d.fila !== "object") d.fila = {};
     return d;
   } catch (e) { return dadosVazios(); }
@@ -426,6 +470,13 @@ document.querySelectorAll("nav.abas button").forEach(b => b.addEventListener("cl
   window.scrollTo(0, 0);
   renderTudo();
 }));
+// Abas TPMS / Rodas (no topo): trocam o cálculo e abrem a tela Calcular
+document.querySelectorAll("#calc-abas button").forEach(b => b.addEventListener("click", () => {
+  D.modoCalc = b.dataset.modo; gravar();
+  msg("calc-msg", ""); $("calc-busca").value = ""; $("calc-qtd").value = "";
+  const nav = document.querySelector('nav.abas button[data-tela="calcular"]');
+  if (!nav.classList.contains("ativa")) nav.click(); else { window.scrollTo(0, 0); renderCalculo(); }
+}));
 document.querySelectorAll("#cad-chips button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("#cad-chips button").forEach(x => x.classList.toggle("ativa", x === b));
   document.querySelectorAll(".cad").forEach(c => { c.hidden = c.id !== "cad-" + b.dataset.cad; });
@@ -489,10 +540,12 @@ let editRoda = null;
 function renderRodas() {
   const lista = ativos("rodas").sort(ordenarModelo);
   $("roda-lista").innerHTML = lista.length ? lista.map(r =>
-    '<div class="item"><div class="info"><div class="titulo">' + esc(r.modelo) + '</div><div class="sub">Marca ' + esc(r.marca) +
+    '<div class="item"><div class="info"><div class="titulo">' + esc(r.modelo) + '</div><div class="sub">Marca ' + esc(r.marca) + ' · ' + (r.dimensao ? esc(r.dimensao) : '<span class="tag com">Sem dimensão</span>') +
     ' · <span class="tag' + (r.adaptador ? " com" : "") + '">' + textoAdaptador(r) + '</span></div></div>' +
     '<div class="acoes"><button type="button" data-ed="' + r.id + '">Alterar</button><button type="button" class="excluir" data-ex="' + r.id + '">Excluir</button></div></div>'
   ).join("") : '<div class="vazio">Nenhuma roda cadastrada.</div>';
+  const semDim = lista.filter(r => !r.dimensao).length;
+  if (semDim) $("roda-lista").insertAdjacentHTML("afterbegin", '<div class="aviso">' + semDim + (semDim === 1 ? " roda está" : " rodas estão") + ' sem dimensão. Toque em Alterar para escolher a dimensão e salvar.</div>');
 }
 function textoCaixaAdaptador() { $("roda-adaptador-texto").textContent = $("roda-adaptador").checked ? "Com adaptador" : "Sem adaptador"; }
 $("roda-adaptador").addEventListener("change", textoCaixaAdaptador);
@@ -501,6 +554,7 @@ function limparRoda() {
   $("roda-titulo").textContent = "Nova roda";
   $("roda-modelo").value = "";
   opcoes($("roda-marca"), MARCAS.map(m => ({ v: m, t: m })), "Escolha a marca");
+  opcoes($("roda-dimensao"), DIMENSOES_RODA.map(d => ({ v: d, t: d })), "Escolha a dimensão");
   $("roda-adaptador").checked = false; textoCaixaAdaptador();
   $("roda-cancelar").hidden = true;
 }
@@ -509,7 +563,7 @@ $("roda-lista").addEventListener("click", e => {
   if (ed) {
     const r = porId("rodas", ed); editRoda = r.id;
     $("roda-titulo").textContent = "Alterar roda " + r.modelo;
-    $("roda-modelo").value = r.modelo; $("roda-marca").value = r.marca;
+    $("roda-modelo").value = r.modelo; $("roda-marca").value = r.marca; $("roda-dimensao").value = r.dimensao || "";
     $("roda-adaptador").checked = !!r.adaptador; textoCaixaAdaptador();
     $("roda-cancelar").hidden = false; msg("roda-msg", ""); window.scrollTo(0, 0);
   }
@@ -527,9 +581,11 @@ $("roda-salvar").addEventListener("click", () => {
   const modelo = normalizarModelo($("roda-modelo").value), marca = $("roda-marca").value, adaptador = $("roda-adaptador").checked;
   if (!validarModelo(modelo)) return msg("roda-msg", "O modelo deve ter " + REGRA_MODELO.texto + ".", "erro");
   if (!marca) return msg("roda-msg", "Escolha a marca.", "erro");
+  const dimensao = $("roda-dimensao").value;
+  if (!dimensao) return msg("roda-msg", "Escolha a dimensão da roda.", "erro");
   if (ativos("rodas").some(r => r.modelo === modelo && r.id !== editRoda)) return msg("roda-msg", "A roda " + modelo + " já está cadastrada.", "erro");
   const base = editRoda ? porId("rodas", editRoda) : { id: novoId(), apagada: false };
-  salvarRegistro("rodas", Object.assign({}, base, { modelo: modelo, marca: marca, adaptador: adaptador }));
+  salvarRegistro("rodas", Object.assign({}, base, { modelo: modelo, marca: marca, dimensao: dimensao, adaptador: adaptador }));
   msg("roda-msg", "Roda " + modelo + " salva.", "ok"); limparRoda(); renderTudo();
 });
 
@@ -658,6 +714,55 @@ $("cx-salvar").addEventListener("click", () => {
 });
 
 /* =========================================================
+   PALETES (um por dimensão de roda)
+   ========================================================= */
+let editPalete = null;
+function renderPaletes() {
+  const lista = ativos("paletes").sort((a, b) => DIMENSOES_RODA.indexOf(a.dimensao) - DIMENSOES_RODA.indexOf(b.dimensao));
+  $("pal-lista").innerHTML = lista.length ? lista.map(p =>
+    '<div class="item"><div class="info"><div class="titulo">Roda ' + esc(p.dimensao) + '</div><div class="sub">' +
+    p.qtdRodas + ' rodas no palete · ' + p.qtdBandejas + (p.qtdBandejas === 1 ? " bandeja" : " bandejas") + ' · ' + p.rodasBandeja + ' rodas por bandeja</div></div>' +
+    '<div class="acoes"><button type="button" data-ed="' + p.id + '">Alterar</button><button type="button" class="excluir" data-ex="' + p.id + '">Excluir</button></div></div>'
+  ).join("") : '<div class="vazio">Nenhum palete cadastrado.</div>';
+}
+function limparPalete() {
+  editPalete = null;
+  $("pal-titulo").textContent = "Novo palete";
+  opcoes($("pal-dimensao"), DIMENSOES_RODA.map(d => ({ v: d, t: d })), "Escolha a dimensão");
+  $("pal-rodas").value = ""; $("pal-bandejas").value = ""; $("pal-por-bandeja").value = "";
+  $("pal-cancelar").hidden = true;
+}
+$("pal-lista").addEventListener("click", e => {
+  const ed = e.target.dataset.ed, ex = e.target.dataset.ex;
+  if (ed) {
+    const p = porId("paletes", ed); editPalete = p.id;
+    $("pal-titulo").textContent = "Alterar palete " + p.dimensao;
+    $("pal-dimensao").value = p.dimensao; $("pal-rodas").value = p.qtdRodas;
+    $("pal-bandejas").value = p.qtdBandejas; $("pal-por-bandeja").value = p.rodasBandeja;
+    $("pal-cancelar").hidden = false; msg("pal-msg", ""); window.scrollTo(0, 0);
+  }
+  if (ex) {
+    const p = porId("paletes", ex);
+    if (!confirm("Excluir o palete de " + p.dimensao + "?")) return;
+    excluirRegistro("paletes", ex); if (editPalete === ex) limparPalete();
+    msg("pal-msg", "Palete excluído.", "ok"); renderTudo();
+  }
+});
+$("pal-cancelar").addEventListener("click", () => { limparPalete(); msg("pal-msg", ""); });
+$("pal-salvar").addEventListener("click", () => {
+  const dimensao = $("pal-dimensao").value;
+  const v = { qtdRodas: inteiroPositivo($("pal-rodas").value), qtdBandejas: inteiroPositivo($("pal-bandejas").value), rodasBandeja: inteiroPositivo($("pal-por-bandeja").value) };
+  if (!dimensao) return msg("pal-msg", "Escolha a dimensão da roda.", "erro");
+  if (Object.values(v).some(x => x === null)) return msg("pal-msg", "Preencha as quantidades com números inteiros maiores que zero.", "erro");
+  if (ativos("paletes").some(p => p.dimensao === dimensao && p.id !== editPalete)) return msg("pal-msg", "Já existe um palete para roda " + dimensao + ". Use Alterar.", "erro");
+  const base = editPalete ? porId("paletes", editPalete) : { id: novoId(), apagada: false };
+  salvarRegistro("paletes", Object.assign({}, base, { dimensao: dimensao }, v));
+  const confere = v.qtdBandejas * v.rodasBandeja === v.qtdRodas;
+  msg("pal-msg", "Palete " + dimensao + " salvo." + (confere ? "" : " Atenção: " + v.qtdBandejas + " bandejas × " + v.rodasBandeja + " = " + (v.qtdBandejas * v.rodasBandeja) + ", diferente de " + v.qtdRodas + " rodas no palete."), confere ? "ok" : "erro");
+  limparPalete(); renderTudo();
+});
+
+/* =========================================================
    CALCULAR
    ========================================================= */
 function renderSelectCalc() {
@@ -671,17 +776,25 @@ function renderSelectCalc() {
   }), lista.length ? "Escolha a combinação" : (busca ? "Nada encontrado" : "Nenhuma combinação cadastrada"));
   if (lista.some(c => c.id === atual)) $("calc-combo").value = atual;
 }
+const ehRodas = () => D.modoCalc === "rodas";
+function calcAtual() { return ehRodas() ? D.calculoRodas : D.calculo; }
 function renderCalculo() {
+  const rodas = ehRodas();
+  document.querySelectorAll("#calc-abas button").forEach(x => x.classList.toggle("ativa", x.dataset.modo === D.modoCalc));
+  $("calc-titulo").textContent = rodas ? "Adicionar ao cálculo de rodas" : "Adicionar ao cálculo de TPMS";
+  $("calc-titulo-res").textContent = rodas ? "Resultado" : "Resultado por marca";
   renderSelectCalc();
-  const linhas = D.calculo.linhas;
+  const linhas = calcAtual().linhas;
   $("calc-linhas").innerHTML = linhas.length ? linhas.map((l, idx) => {
     const c = porId("combinacoes", l.comboId);
     const ok = c && !c.apagada && comboValido(c);
     return '<div class="item"><div class="info"><div class="titulo">' + (ok ? esc(tituloCombo(c)) : "Combinação excluída (fora da conta)") +
-      ' — <b>' + l.qtd + '</b> unidades</div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
+      ' — <b>' + l.qtd + '</b> ' + (rodas ? "rodas" : "unidades") + '</div><div class="sub">' + (ok ? subCombo(c) : "") + '</div></div>' +
       '<div class="acoes"><button type="button" class="excluir" data-rm="' + idx + '">Remover</button></div></div>';
   }).join("") : '<div class="vazio">Nenhum lançamento.</div>';
 
+  $("calc-modo-rodas").hidden = !rodas;
+  if (rodas) return renderResultadoRodas(linhas);
   const cfg = configCaixas();
   const dados = [];
   linhas.forEach(l => {
@@ -698,13 +811,61 @@ function renderCalculo() {
       '<div class="det">' + g.partes.length + (g.partes.length === 1 ? " parte" : " partes iguais") + ' (limite ' + g.limite + ' por parte)</div>' +
       g.partes.map((x, i) => {
         const chave = g.marca + "|" + (g.adaptador ? 1 : 0) + "|" + g.total + "|" + i;
-        const feita = !!D.calculo.feitas[chave];
-        return '<label class="caixa' + (feita ? " feita" : "") + '"><span><b>' + x.qtd + ' unidades:</b> ' + textoParte(x) + '</span>' +
+        const feita = !!calcAtual().feitas[chave];
+        const texto = '<b>' + x.qtd + ' unidades:</b> ' + textoParte(x);
+        return '<label class="caixa' + (feita ? " feita" : "") + '"><span>' + texto + '</span>' +
           '<input type="checkbox" data-feita="' + esc(chave) + '"' + (feita ? " checked" : "") + ' aria-label="Caixa separada"></label>';
       }).join("") +
       '</div>';
   }).join("") + '<div class="total-geral">Total unitário: ' + total + '</div>';
 }
+// Rodas: soma por marca + dimensão e calcula por paletes ou só por bandejas
+function renderResultadoRodas(linhas) {
+  const porPaletes = D.modoRodas === "paletes";
+  document.querySelectorAll("#calc-modo-rodas button").forEach(x => x.classList.toggle("ativa", x.dataset.modoRodas === D.modoRodas));
+  const mapa = {};
+  linhas.forEach(l => {
+    const c = porId("combinacoes", l.comboId);
+    if (!c || c.apagada || !comboValido(c)) return;
+    const r = infoCombo(c).r, dim = r.dimensao || "";
+    const k = r.id;
+    if (!mapa[k]) mapa[k] = { modelo: r.modelo, marca: r.marca, dimensao: dim, total: 0 };
+    mapa[k].total += l.qtd;
+  });
+  const grupos = Object.values(mapa).sort(ordenarModelo);
+  if (!grupos.length) { $("calc-resultado").innerHTML = '<div class="vazio">Adicione lançamentos para ver o resultado.</div>'; return; }
+  let total = 0;
+  $("calc-resultado").innerHTML = grupos.map(g => {
+    total += g.total;
+    const pal = g.dimensao ? ativos("paletes").find(p => p.dimensao === g.dimensao) : null;
+    let corpo;
+    if (!g.dimensao) corpo = '<div class="aviso">Roda sem dimensão. Preencha a dimensão no cadastro da roda.</div>';
+    else if (!pal) corpo = '<div class="aviso">Não há palete cadastrado para ' + esc(g.dimensao) + '. Cadastre em Cadastros › Paletes.</div>';
+    else {
+      const x = calcularRodas(g.total, pal, porPaletes);
+      corpo = '<div class="det">' + (porPaletes ? "Palete de " + pal.qtdRodas + " rodas · " : "") + "Bandeja de " + pal.rodasBandeja + " rodas</div>" +
+        '<div class="caixa"><b>' + textoRodas(x) + '</b></div>';
+    }
+    return '<div class="grupo"><div class="cab"><span>Roda ' + esc(g.modelo) + ' · Marca ' + esc(g.marca) + ' <span class="tag">' + esc(g.dimensao || "Sem dimensão") + '</span></span>' +
+      '<span class="tot">' + g.total + '</span></div>' + corpo + '</div>';
+  }).join("") + '<div class="total-geral">Total de rodas: ' + total + '</div>';
+}
+// Por paletes: paletes + bandejas + unidades. Por bandejas: bandejas + unidades.
+function calcularRodas(qtd, pal, porPaletes) {
+  let paletes = 0, resto = qtd;
+  if (porPaletes) { paletes = Math.floor(qtd / pal.qtdRodas); resto = qtd % pal.qtdRodas; }
+  return { paletes: paletes, bandejas: Math.floor(resto / pal.rodasBandeja), unidades: resto % pal.rodasBandeja, porPaletes: porPaletes };
+}
+function textoRodas(x) {
+  const p = [];
+  if (x.porPaletes) p.push(x.paletes + (x.paletes === 1 ? " palete" : " paletes"));
+  p.push(x.bandejas + (x.bandejas === 1 ? " bandeja" : " bandejas"));
+  p.push(x.unidades + (x.unidades === 1 ? " unidade" : " unidades"));
+  return p.join(" + ");
+}
+document.querySelectorAll("#calc-modo-rodas button").forEach(b => b.addEventListener("click", () => {
+  D.modoRodas = b.dataset.modoRodas; gravar(); renderCalculo();
+}));
 // "1 caixa + 18 unidades" (não mostra o que for zero)
 function textoParte(x) {
   const p = [];
@@ -717,7 +878,8 @@ function textoParte(x) {
 $("calc-resultado").addEventListener("change", e => {
   const chave = e.target.dataset.feita;
   if (chave === undefined) return;
-  if (e.target.checked) D.calculo.feitas[chave] = true; else delete D.calculo.feitas[chave];
+  const calc = calcAtual();
+  if (e.target.checked) calc.feitas[chave] = true; else delete calc.feitas[chave];
   gravar(); renderCalculo();
 });
 $("calc-busca").addEventListener("input", renderSelectCalc);
@@ -725,8 +887,15 @@ $("calc-adicionar").addEventListener("click", () => {
   const comboId = $("calc-combo").value, qtd = inteiroPositivo($("calc-qtd").value);
   if (!comboId) return msg("calc-msg", "Escolha a combinação.", "erro");
   if (!qtd) return msg("calc-msg", "Digite uma quantidade inteira maior que zero.", "erro");
-  const existente = D.calculo.linhas.find(l => l.comboId === comboId);
-  if (existente) existente.qtd += qtd; else D.calculo.linhas.push({ comboId: comboId, qtd: qtd });
+  const calc = calcAtual();
+  // Rodas: só 1 modelo de roda por cálculo
+  if (ehRodas()) {
+    const novaRoda = porId("combinacoes", comboId).rodaId;
+    const outra = calc.linhas.map(l => porId("combinacoes", l.comboId)).find(c => c && !c.apagada && comboValido(c) && c.rodaId !== novaRoda);
+    if (outra) return msg("calc-msg", "O cálculo de rodas aceita só 1 modelo de roda por vez. Este cálculo já tem a roda " + infoCombo(outra).r.modelo + ". Remova os lançamentos ou toque em Novo cálculo.", "erro");
+  }
+  const existente = calc.linhas.find(l => l.comboId === comboId);
+  if (existente) existente.qtd += qtd; else calc.linhas.push({ comboId: comboId, qtd: qtd });
   gravar();
   $("calc-qtd").value = ""; msg("calc-msg", existente ? "Quantidade somada ao lançamento existente." : "Adicionado.", "ok");
   renderCalculo();
@@ -734,11 +903,13 @@ $("calc-adicionar").addEventListener("click", () => {
 $("calc-linhas").addEventListener("click", e => {
   const rm = e.target.dataset.rm;
   if (rm === undefined) return;
-  D.calculo.linhas.splice(Number(rm), 1); gravar(); renderCalculo();
+  calcAtual().linhas.splice(Number(rm), 1); gravar(); renderCalculo();
 });
 $("calc-novo").addEventListener("click", () => {
-  if (D.calculo.linhas.length && !confirm("Apagar o cálculo atual e começar um novo?")) return;
-  D.calculo = { linhas: [], feitas: {} }; gravar(); msg("calc-msg", ""); renderCalculo();
+  const rodas = ehRodas();
+  if (calcAtual().linhas.length && !confirm(rodas ? "Apagar o cálculo de rodas atual e começar um novo?" : "Apagar o cálculo de TPMS atual e começar um novo?")) return;
+  if (rodas) D.calculoRodas = { linhas: [], feitas: {} }; else D.calculo = { linhas: [], feitas: {} };
+  gravar(); msg("calc-msg", ""); renderCalculo();
 });
 
 /* =========================================================
@@ -762,6 +933,8 @@ function mesclar(remoto) {
       const i = D[tipo].findIndex(x => x.id === r.id);
       if (i < 0) { D[tipo].push(r); mudou = true; }
       else if (String(r.atualizado) > String(D[tipo][i].atualizado || "")) { D[tipo][i] = r; mudou = true; }
+      // dimensão digitada direto na planilha (sem mudar "Atualizado"): completa a roda sem dimensão
+      else if (tipo === "rodas" && r.dimensao && !D[tipo][i].dimensao && DIMENSOES_RODA.indexOf(r.dimensao) >= 0) { D[tipo][i].dimensao = r.dimensao; mudou = true; }
     });
   });
   return mudou;
@@ -817,6 +990,7 @@ $("bk-exportar").addEventListener("click", () => {
   const copia = { app: "calculo-tpms", versao: 1, exportado: agora() };
   TIPOS.forEach(t => copia[t] = D[t]);
   copia.calculo = D.calculo;
+  copia.calculoRodas = D.calculoRodas;
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -840,6 +1014,7 @@ $("bk-arquivo").addEventListener("change", async e => {
       D.fila[t + ":" + r.id] = { tipo: t, registro: r };
     }));
     if (j.calculo && Array.isArray(j.calculo.linhas)) D.calculo = { linhas: j.calculo.linhas, feitas: j.calculo.feitas || {} };
+    if (j.calculoRodas && Array.isArray(j.calculoRodas.linhas)) D.calculoRodas = { linhas: j.calculoRodas.linhas, feitas: j.calculoRodas.feitas || {} };
     gravar(); renderTudo(); sincronizar();
     msg("bk-msg", "Backup importado.", "ok");
   } catch (err) { msg("bk-msg", "Não foi possível importar: " + err.message, "erro"); }
@@ -849,10 +1024,10 @@ $("bk-arquivo").addEventListener("change", async e => {
    INÍCIO
    ========================================================= */
 function renderTudo() {
-  renderCalculo(); renderCombos(); renderSensores(); renderRodas(); renderArames(); renderAjustes();
+  renderCalculo(); renderCombos(); renderSensores(); renderRodas(); renderArames(); renderPaletes(); renderAjustes();
   atualizarStatus(sincronizando ? "Enviando…" : undefined);
 }
-limparSensor(); limparRoda(); limparArame(); limparCombo(); renderCaixas();
+limparSensor(); limparRoda(); limparArame(); limparCombo(); limparPalete(); renderCaixas();
 renderTudo();
 sincronizar();
 </script>
